@@ -1,0 +1,8 @@
+KPI,Current_Baseline,Optimized_Target,Impact_Summary
+1. Forecast Accuracy (Log 1 - WAPE),82.07% (R² = 0.8585),82.07% (Random Forest),Best among 4 benchmarked ML models
+2. Cycle Service Level (CSL),87.97% (Above SS),95.70% (Demand-Weighted),+7.73% service buffer protection
+3. Inventory Turnover Ratio (ITR),5.38x,14.63x,+9.24x faster stock rotation
+4. Days of Inventory Outstanding (DIO),67.8 days,25.0 days,-42.8 days working capital freed
+5. Total Relevant Inventory Cost,"257,753,713 (MOQ Baseline)","193,905,567 (EOQ Policy)",24.77% annual cost reduction
+6a. Critical Understock SKU %,16.97% (470 SKUs),< 5.00% (Automated ROP Triggers),Immediate replenishment alerts generated
+6b. Overstock SKU %,17.48% (484 SKUs),< 10.00% (EOQ + Max Stock Cap),Excess stock flagged for warehouse rebalancing
