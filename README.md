@@ -27,9 +27,10 @@ An end-to-end supply chain analytics and decision-support project that connects 
   - [Economic Order Quantity](#economic-order-quantity-eoq)
   - [Inventory Control Insights](#inventory-control-insights)
 - [Inventory Alerts and Monitoring](#inventory-alerts-and-monitoring)
-- [Warehouse-wise Performance](#warehouse-wise-inventory-performance--replenishment)
+- [Warehouse-wise Performance](#warehouse-wise-inventory-performance--replenishment-dashboard)
 - [Procurement Analytics: Kraljic Matrix](#procurement-analytics)
 - [Inventory Policy Recommendation Engine](#inventory-policy-recommendation-engine)
+- [Executive Supply Chain KPI Scorecard](#executive-supply-chain-kpi-scorecard)
 - [Key Business Insights](#key-business-insights)
 - [Analytical Outputs](#final-analytical-outputs)
 - [Repository Structure](#repository-structure)
@@ -62,6 +63,7 @@ This project develops an end-to-end Supply Chain Analytics System that combines:
 - Warehouse-wise inventory health and replenishment analysis
 - Kraljic procurement risk classification
 - Inventory policy recommendations
+- Executive supply chain KPI benchmarking
 
 The objective is to transform historical demand and inventory inputs into actionable inventory, replenishment, and procurement decisions.
 
@@ -95,16 +97,17 @@ The project provides an analytical workflow to support these decisions.
 
 | Layer | Analysis / Deliverable |
 |---|---|
-| Demand analytics | Data quality checks, EDA, calendar and lag features |
-| Forecasting | Linear Regression, Ridge Regression, Random Forest, and XGBoost comparison |
+| Demand analytics | Data quality checks, EDA, calendar and lag features (28 engineered predictors) |
+| Forecasting | Linear Regression, Ridge Regression, Random Forest, and Tuned XGBoost comparison |
 | Inventory classification | ABC classification and Pareto analysis |
 | Inventory planning | Safety Stock, ROP, and EOQ |
 | Inventory control | EOQ cost trade-off curves and inventory depletion curves |
 | SKU monitoring | Critical, Warning, Healthy, and warehouse-level Overstock classification |
-| Warehouse monitoring | Warehouse performance summary, status comparison, risk heatmap, replenishment gap |
+| Warehouse monitoring | Warehouse performance summary, status percentages, risk heatmap, replenishment gap |
 | SKU prioritization | Top 20 SKUs ranked by ROP |
 | Procurement | Kraljic Matrix and strategic-product analysis |
 | Decision support | SKU-level inventory policies and recommendations |
+| Executive KPIs | End-to-end Supply Chain KPI Scorecard (Forecast Accuracy, CSL, ITR, DIO, Cost Reduction, Stockout/Overstock %) |
 
 ## Dataset Summary
 
@@ -112,12 +115,12 @@ The project workflow uses four principal input datasets.
 
 | Dataset | Description |
 |---|---|
-| `Daily_Demand_History.csv` | Historical daily demand records, product identifiers, calendar information, and demand drivers |
-| `Inventory_Master_FINAL.csv` | SKU master information, product category, unit cost, lead time, ordering cost, and annual holding cost per unit |
-| `Warehouse_Stock_FINAL.csv` | Current inventory positions by SKU and warehouse; warehouse identity is required for warehouse-level aggregation |
-| `Supplier_Data_FINAL.csv` | Supplier information such as reliability and procurement parameters used for supply-risk analysis |
+| `Daily_Demand_History.csv` | Historical daily demand records (172,161 rows across 2,117 SKUs and 4 warehouses from `2016-01-03` to `2016-11-23`), product identifiers, calendar information, and demand drivers |
+| `Inventory_Master_FINAL.csv` | SKU master information (2,117 SKUs), product category, unit cost, lead time, ordering cost, and annual holding cost per unit |
+| `Warehouse_Stock_FINAL.csv` | Current inventory positions by SKU and warehouse (2,769 SKU–warehouse records); warehouse identity is required for warehouse-level aggregation |
+| `Supplier_Data_FINAL.csv` | Supplier information (2,117 SKU–supplier mappings) such as reliability, MOQ, and lead time used for supply-risk analysis |
 
-The demand workflow also creates a merged/final demand dataset for the inventory-planning stages.
+The demand workflow also creates a merged/final demand dataset (`Final_Demand.csv`) for the inventory-planning stages.
 
 ## Project Architecture
 
@@ -163,6 +166,9 @@ ABC and Pareto Analysis           Inventory Master
                         |
                         v
           Inventory Policy Recommendations
+                        |
+                        v
+        Executive Supply Chain KPI Scorecard
 ```
 
 ## Exploratory Data Analysis
@@ -186,7 +192,7 @@ EDA helps identify skewed demand patterns and provides context for feature engin
 
 ## Feature Engineering
 
-Predictive features are created to represent calendar effects, historical demand patterns, and external demand drivers.
+Predictive features (28 total predictors with 0 nulls) are created to represent calendar effects, historical demand patterns, and external demand drivers.
 
 ### Calendar features
 - `Day`
@@ -194,26 +200,27 @@ Predictive features are created to represent calendar effects, historical demand
 - `Quarter`
 - `Week`
 - `DayOfWeek`
-- Weekend flag
+- Weekend flag (`IsWeekend`)
 
 ### Demand lag features
-- Lag 1
-- Lag 7
-- Lag 14
-- Lag 30
+- Lag 1 (`Lag_1`)
+- Lag 7 (`Lag_7`)
+- Lag 14 (`Lag_14`)
+- Lag 30 (`Lag_30`)
 
 ### Rolling features
-- Rolling mean over 7 days
-- Rolling mean over 14 days
-- Rolling mean over 30 days
-- Rolling standard deviation over 30 days
+- Rolling mean over 7 days (`RollingMean7`)
+- Rolling mean over 14 days (`RollingMean14`)
+- Rolling mean over 30 days (`RollingMean30`)
+- Rolling standard deviation over 7 days (`RollingStd7`)
+- Rolling standard deviation over 30 days (`RollingStd30`)
 
 ### External and operational drivers
-- Promotions
-- State holidays
-- School holidays
-- Fuel price
-- SKU-level and category-level demand statistics, where available
+- Promotions (`Promo`)
+- State holidays (`StateHoliday`)
+- School holidays (`SchoolHoliday`)
+- Fuel price (`Petrol_price`)
+- SKU-level and category-level demand statistics (`SKU_Mean_Demand`, `SKU_Median_Demand`, `SKU_Order_Frequency`, `Category_Mean_Demand`, `Category_Median_Demand`), where available
 
 Feature engineering helps the model represent recurring patterns and differences between products.
 
@@ -225,10 +232,10 @@ Feature engineering helps the model represent recurring patterns and differences
 |---|---|
 | Linear Regression | Baseline linear model |
 | Ridge Regression | Regularized linear baseline |
-| Random Forest Regressor | Non-linear ensemble model selected as the final model |
-| XGBoost | Gradient-boosted tree model used for comparison |
+| Random Forest Regressor | Non-linear ensemble model selected as the final deployed model |
+| Tuned XGBoost | Gradient-boosted tree model tuned via `TimeSeriesSplit` for comparison |
 
-The target is evaluated in log-transformed demand space to reduce the influence of the highly skewed demand distribution during model comparison. Predictions are inverse-transformed when converting the forecast back to demand units.
+The target is evaluated in log-transformed demand space (`Log_Demand_Units = log1p(Demand_Units)`) to reduce the influence of the highly skewed demand distribution during model comparison. Predictions are inverse-transformed (`expm1`) when converting the forecast back to demand units.
 
 ### Forecasting pipeline
 
@@ -242,7 +249,7 @@ Data Preparation
 Feature Engineering
         |
         v
-Train/Test Split
+Time-Based Train/Test Split
         |
         v
 Model Training
@@ -262,42 +269,50 @@ Final Demand Dataset
 
 ### Final model
 
-**Random Forest Regressor** was selected because it achieved the strongest overall results among the evaluated models in the reported log-space comparison.
+Using a chronological train-test split at `2016-10-01` (**142,294** training records from `2016-01-03` to `2016-09-30` and **29,867** unseen test records from `2016-10-02` to `2016-11-23`), **Random Forest Regressor** was selected as the final deployed model because it achieved the lowest MAE (`0.2474`) and lowest WAPE (`5.40%`, corresponding to **94.60%** log-space forecast accuracy) alongside an $R^2$ of **0.9640**—virtually tied with Tuned XGBoost (`R² = 0.9647`, `WAPE = 5.43%`) and outperforming linear baselines by over 12 percentage points in $R^2$.
 
 The trained model artifact is saved as `best_rf_demand_model.pkl`. The final demand output is saved as `Final_Demand.csv`.
 
 ## Model Evaluation
 
-The following results are from the model-comparison run, with metrics evaluated in **log-transformed target space**.
+The following results are from the model-comparison run on the unseen Oct–Nov 2016 test set (`29,867` records), with metrics evaluated in **log-transformed target space**.
 
 | Model | R² (log target) | RMSE (log target) | MAE (log target) | WAPE (log target) |
 |---|---:|---:|---:|---:|
-| Random Forest | 0.8585 | 1.2543 | 0.8254 | 17.93% |
-| Tuned XGBoost | 0.8529 | 1.2790 | 0.8486 | 18.43% |
-| Ridge Regression | 0.6384 | 2.0052 | 1.6027 | 34.81% |
-| Linear Regression | 0.6384 | 2.0052 | 1.6027 | 34.81% |
+| Tuned XGBoost | 0.9647 | 0.3220 | 0.2485 | 5.43% |
+| Random Forest *(Deployed)* | 0.9640 | 0.3250 | 0.2474 | 5.40% |
+| Ridge Regression | 0.8434 | 0.6779 | 0.5075 | 11.08% |
+| Linear Regression | 0.8434 | 0.6779 | 0.5075 | 11.08% |
 
-**Selection rationale:** Random Forest had the highest R² and the lowest RMSE, MAE, and reported WAPE among these models.
+### Top 5 Demand Drivers (Random Forest Feature Importance)
+
+| Rank | Feature | Importance | Operational Role |
+|---:|---|---:|---|
+| 1 | `Open` | 62.13% | Separates zero-demand closed days from active warehouse operating days |
+| 2 | `SKU_Mean_Demand` | 30.96% | Anchors each SKU's baseline demand scale |
+| 3 | `SKU_Median_Demand` | 5.65% | Stabilizes baseline demand against promotional spikes |
+| 4 | `Promo` | 0.49% | Captures promotional demand uplift |
+| 5 | `Week` | 0.07% | Captures weekly/seasonal demand progression |
+
+**Selection rationale:** Random Forest achieved the lowest MAE (`0.2474`) and lowest reported WAPE (`5.40%`) with an $R^2$ of `0.9640` (explaining 96.40% of log-demand variance), matching Tuned XGBoost (`R² = 0.9647`) while cutting error roughly in half compared to Ridge and Linear Regression (`R² = 0.8434`, `WAPE = 11.08%`).
 
 **Metric interpretation:** These WAPE values are calculated in log space and must not be interpreted as ordinary unit-level/business-scale WAPE. Demand includes zero and very small actual values as well as extreme high-demand observations, so percentage-error metrics on the original scale can behave very differently. The figures above describe the specific model-comparison run and may change if the data, split, features, or model settings change.
 
 ## Inventory Optimization
 
-The demand output is used to calculate inventory-planning parameters. The inventory optimization notebook contains Sections 9–12, covering ABC analysis, Safety Stock, ROP, EOQ, control insights, inventory monitoring, warehouse-level analysis, the Kraljic Matrix, and policy recommendations.
+The demand output is used to calculate inventory-planning parameters. The inventory optimization notebook contains Sections 9–13, covering ABC analysis, Safety Stock, ROP, EOQ, control insights, inventory monitoring, warehouse-level analysis, the Kraljic Matrix, policy recommendations, and the Executive Supply Chain KPI Scorecard.
 
 ### ABC Analysis
 
 ABC Analysis prioritizes SKUs based on **Annual Consumption Value (ACV)**:
 
-\[
-ACV = Annual\ Demand \times Unit\ Cost
-\]
+\[ACV = Annual\ Demand \times Unit\ Cost\]
 
-| Category | Interpretation |
-|---|---|
-| A | High-value products requiring closer control |
-| B | Medium-value products requiring periodic review |
-| C | Lower-value products suitable for simpler controls |
+| Category | SKU Count | SKU Share (%) | Value Share (%) | Interpretation |
+|---|---:|---:|---:|---|
+| A | 435 | 20.55% | 79.98% | High-value products requiring closer control |
+| B | 492 | 23.24% | 15.02% | Medium-value products requiring periodic review |
+| C | 1,190 | 56.21% | 5.00% | Lower-value products suitable for simpler controls |
 
 The analysis produces a summary table and a bar-chart comparison of SKU share versus inventory-value contribution.
 
@@ -319,9 +334,7 @@ Safety Stock provides a buffer against demand variability during supplier lead t
 
 The notebook uses the following model:
 
-\[
-Safety\ Stock = Z \times \sigma_d \times \sqrt{LT}
-\]
+\[Safety\ Stock = Z \times \sigma_d \times \sqrt{LT}\]
 
 Where:
 
@@ -337,15 +350,13 @@ Where:
 | B | 95% | 1.65 |
 | C | 90% | 1.28 |
 
-The notebook also compares Safety Stock by ABC category and displays the Top 20 SKUs by Safety Stock.
+Across the 2,117 SKUs, median Safety Stock is **277 units**. The notebook also compares Safety Stock by ABC category and displays the Top 20 SKUs by Safety Stock.
 
 ### Reorder Point (ROP)
 
 ROP defines the inventory position at which replenishment should be initiated.
 
-\[
-ROP = (Average\ Daily\ Demand \times Lead\ Time) + Safety\ Stock
-\]
+\[ROP = (Average\ Daily\ Demand \times Lead\ Time) + Safety\ Stock\]
 
 Where:
 
@@ -353,15 +364,13 @@ Where:
 - Lead Time = supplier replenishment lead time in days
 - Safety Stock = inventory buffer for uncertainty
 
-The notebook analyzes average ROP by ABC category and ranks the **Top 20 SKUs by Reorder Point**. A high ROP means a larger replenishment trigger level; it does **not** automatically mean that a SKU is currently understocked. Current stock must be compared with the ROP separately.
+Across the 2,117 SKUs, average ROP is **2,443 units** (median **1,329 units**; range **36 to 30,962 units**). The notebook analyzes average ROP by ABC category and ranks the **Top 20 SKUs by Reorder Point**. A high ROP means a larger replenishment trigger level; it does **not** automatically mean that a SKU is currently understocked. Current stock must be compared with the ROP separately.
 
 ### Economic Order Quantity (EOQ)
 
 EOQ estimates an order quantity that balances ordering and annual holding costs.
 
-\[
-EOQ = \sqrt{\frac{2DS}{H}}
-\]
+\[EOQ = \sqrt{\frac{2DS}{H}}\]
 
 Where:
 
@@ -369,14 +378,14 @@ Where:
 - \(S\) = ordering cost per order
 - \(H\) = holding cost per unit per year
 
-The notebook calculates EOQ by SKU, compares average EOQ across ABC categories, and presents the Top 20 EOQ SKUs.
+Across the 2,117 SKUs, average EOQ is **1,511.96 units** (median **1,131 units**; range **206 to 9,794 units**), compared to a median supplier MOQ of **1,666 units** (with **64.86% of SKUs** having supplier MOQ above optimal EOQ). The notebook calculates EOQ by SKU, compares average EOQ across ABC categories, and presents the Top 20 EOQ SKUs.
 
 ### Inventory Control Insights
 
 This section translates inventory parameters into visual explanations of inventory cost and stock behavior.
 
 #### EOQ cost trade-off curves
-For the five selected high-value products, the analysis visualizes:
+For the six selected high-value products, the analysis visualizes:
 
 - Ordering cost, which generally decreases as order quantity increases
 - Holding cost, which generally increases as order quantity increases
@@ -397,15 +406,15 @@ The notebook also presents a **Top 6 Products Inventory Control Summary** with A
 
 ## Inventory Alerts and Monitoring
 
-The notebook compares current stock with the calculated Safety Stock, ROP, and EOQ-related inventory parameters. The initial SKU-level alert table classifies inventory into three statuses:
+The notebook compares current stock with the calculated Safety Stock, ROP, and EOQ-related inventory parameters. Across 2,769 SKU–warehouse records, the initial alert table classifies inventory into three statuses:
 
-| Status | Notebook interpretation |
-|---|---|
-| Critical | Current Stock is at or below ROP; immediate replenishment review is required |
-| Warning | Current Stock is above ROP but within the warning band up to 1.2 × ROP |
-| Healthy | Stock is outside the Critical and Warning conditions |
+| Status | Count | Notebook interpretation |
+|---|---:|---|
+| Critical | 470 | Current Stock is at or below ROP; immediate replenishment review is required |
+| Warning | 458 | Current Stock is above ROP but within the warning band up to 1.2 × ROP |
+| Healthy | 1,841 | Stock is outside the Critical and Warning conditions |
 
-The SKU-level monitoring output is used to identify inventory requiring review. The warehouse-level extension adds an explicit Overstock category and a replenishment action label.
+The SKU-level monitoring output is used to identify inventory requiring review. The warehouse-level extension adds an explicit Overstock category (**484 records**, leaving **1,357 Healthy records**) and a replenishment action label.
 
 ## Warehouse-wise Inventory Performance & Replenishment Dashboard
 
@@ -427,6 +436,20 @@ The enhanced inventory optimization workflow aggregates stock health by warehous
 | `Units_to_Replenish` | Total positive stock gap required to bring understocked records up to ROP |
 | `Excess_Units_Above_ROP_EOQ` | Units above the ROP + EOQ review threshold |
 | `Replenishment_Alert_SKUs` | Critical / Understock plus Warning records |
+| `Critical_Understock_Pct` | Percentage of warehouse SKU records in Critical / Understock status |
+| `Warning_Pct` | Percentage of warehouse SKU records in Warning status |
+| `Healthy_Pct` | Percentage of warehouse SKU records in Healthy status |
+| `Overstock_Pct` | Percentage of warehouse SKU records in Overstock status |
+| `Total_Alert_Pct` | Combined percentage of Critical / Understock and Overstock records |
+
+### Warehouse-wise performance breakdown
+
+| Warehouse | SKU Pairs | Total Current Stock | Total ROP | Critical Understock % | Warning % | Healthy % | Overstock % | Total Alert % | Units to Replenish | Excess Units Above ROP+EOQ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Whse_J` | 1,624 | 5,757,781 | 4,084,782 | 15.89% | 17.36% | 50.86% | 15.89% | 31.77% | 469,152 | 799,849 |
+| `Whse_A` | 426 | 1,050,984 | 697,833 | 19.01% | 17.37% | 48.12% | 15.49% | 34.51% | 91,840 | 159,511 |
+| `Whse_S` | 475 | 1,454,974 | 770,983 | 14.53% | 11.79% | 46.32% | 27.37% | 41.89% | 84,316 | 346,627 |
+| `Whse_C` | 244 | 536,794 | 377,771 | 25.41% | 18.85% | 43.44% | 12.30% | 37.70% | 66,381 | 84,716 |
 
 ### Warehouse-level status logic
 
@@ -450,7 +473,7 @@ The notebook creates the following inline visualizations:
 ### Warehouse-level CSV outputs
 
 - `Warehouse_Inventory_Alerts.csv` — SKU/warehouse-level inventory status, stock gap, excess units, and replenishment alert.
-- `Warehouse_Performance_Summary.csv` — aggregated warehouse KPIs.
+- `Warehouse_Performance_Summary.csv` — aggregated warehouse KPIs and status percentages.
 
 **Input requirement:** `Warehouse_Stock_FINAL.csv` must include a warehouse identifier such as `Warehouse`, `Warehouse_Name`, `Warehouse_ID`, `Warehouse_Code`, or `Warehouse_Location`. The notebook can also reconstruct warehouse names from `Warehouse_Whse_*` one-hot columns. If neither a warehouse identifier nor those flags exist, warehouse-level aggregation cannot be performed correctly.
 
@@ -466,18 +489,16 @@ The Kraljic Matrix classifies SKUs on two dimensions:
 
 In the notebook, supply risk is calculated as:
 
-\[
-Supply\ Risk = 100 - Supplier\ Reliability
-\]
+\[Supply\ Risk = 100 - Supplier\ Reliability\]
 
 The scores are normalized and used to assign each SKU to a quadrant.
 
-| Kraljic Category | Profit Impact | Supply Risk | Typical strategic direction |
-|---|---|---|---|
-| Strategic | High | High | Long-term supplier partnerships and risk management |
-| Leverage | High | Low | Bulk procurement and cost negotiation |
-| Bottleneck | Low | High | Higher safety buffers and risk mitigation |
-| Non-Critical | Low | Low | Simplified or automated replenishment |
+| Kraljic Category | SKU Count | SKU Share (%) | Profit Impact | Supply Risk | Typical strategic direction |
+|---|---:|---:|---|---|---|
+| Strategic | 80 | 3.78% | High | High | Long-term supplier partnerships and risk management |
+| Leverage | 220 | 10.39% | High | Low | Bulk procurement and cost negotiation |
+| Bottleneck | 451 | 21.30% | Low | High | Higher safety buffers and risk mitigation |
+| Non-Critical | 1,366 | 64.53% | Low | Low | Simplified or automated replenishment |
 
 The notebook visualizes the Kraljic Matrix, identifies top Strategic products, maps initial category-level policies, and exports the classification.
 
@@ -494,39 +515,53 @@ The policy engine combines ABC classification with Kraljic category to map each 
 - Kraljic Category
 
 ### Recommendation types represented in the workflow
-- Continuous Review + Long-Term Contract
-- EOQ Ordering + Weekly Review
-- High Safety Stock + Backup Supplier
-- Weekly Monitoring
+- Continuous Review + Long-Term Contract (80 SKUs)
+- EOQ Ordering + Weekly Review (220 SKUs)
+- High Safety Stock + Backup Supplier (39 SKUs)
+- Weekly Monitoring (96 SKUs)
 - Periodic Review
 - EOQ-Based Replenishment
-- Additional Buffer Stock
-- Monthly Review
+- Additional Buffer Stock (125 SKUs)
+- Monthly Review (367 SKUs)
 - Supplier Development
 - Bulk Ordering
-- Automated replenishment and other mapped inventory policies
+- Backup Inventory (287 SKUs) and Simple Replenishment (903 SKUs)
 
 The notebook provides a policy summary and a policy-distribution chart. Recommendations are rule-based decision support, not automatically executed purchase orders.
+
+## Executive Supply Chain KPI Scorecard
+
+Section 13 of `Inventory_Optimization.ipynb` consolidates forecasting, service-level, working-capital, cost, and warehouse-risk metrics into `Supply_Chain_KPI_Summary.csv`:
+
+| KPI | Current Baseline | Optimized Target | Impact Summary |
+|---|---|---|---|
+| **1. Forecast Accuracy (Log 1 - WAPE)** | 94.60% (R² = 0.9640) | 94.60% (Random Forest) | Best WAPE (5.40%) & MAE (0.2474) among 4 ML models |
+| **2. Cycle Service Level (CSL)** | 87.97% (Above SS) | 95.70% (Demand-Weighted) | +7.73% service buffer protection |
+| **3. Inventory Turnover Ratio (ITR)** | 5.38x | 14.63x | +9.24x faster stock rotation |
+| **4. Days of Inventory Outstanding (DIO)** | 67.8 days | 25.0 days | -42.8 days working capital freed |
+| **5. Total Relevant Inventory Cost** | 257,753,713 (MOQ Baseline) | 193,905,567 (EOQ Policy) | 24.77% annual cost reduction |
+| **6a. Critical Understock SKU %** | 16.97% (470 SKUs) | < 5.00% (Automated ROP Triggers) | Immediate replenishment alerts generated |
+| **6b. Overstock SKU %** | 17.48% (484 SKUs) | < 10.00% (EOQ + Max Stock Cap) | Excess stock flagged for warehouse rebalancing |
 
 ## Key Business Insights
 
 ### Demand Planning
-- Promotional events and holiday features are included as potential demand drivers.
+- Warehouse operating status (`Open`, 62.13% importance), SKU baseline demand (`SKU_Mean_Demand` and `SKU_Median_Demand`, 36.61% combined), promotional events (`Promo`), and calendar seasonality (`Week`) explain 96.40% of log-demand variance in the deployed Random Forest model (`WAPE = 5.40%`).
 - Demand is highly skewed, so the evaluation scale and inverse transformation must be considered when interpreting forecast metrics.
 
 ### Inventory Management
-- ABC and Pareto analysis help focus monitoring on products with a larger share of annual consumption value.
-- SKU-level status checks identify stock positions at or approaching the ROP.
-- Warehouse aggregation helps compare inventory-health distribution and replenishment burden across warehouses.
+- ABC and Pareto analysis help focus monitoring on products with a larger share of annual consumption value (20.55% A-class SKUs drive 79.98% of consumption value).
+- SKU-level status checks identify 470 Critical records (711,689 units needed to reach ROP) and 484 Overstock records (1,390,703 excess units above `ROP + EOQ`).
+- Warehouse aggregation highlights distinct operational priorities: `Whse_C` shows the highest understock rate (25.41%), while `Whse_S` holds the highest overstock share (27.37%).
 
 ### Safety Stock and Replenishment
 - Demand variability and supplier lead time influence safety-stock requirements.
 - ROP provides a replenishment trigger, while EOQ estimates an order quantity under the cost assumptions.
-- The Top 20 ROP ranking prioritizes high replenishment thresholds but must be interpreted alongside current stock.
+- Renegotiating supplier MOQs toward optimal EOQ levels (where 64.86% of SKUs currently have `MOQ > EOQ`) reduces annual ordering and holding costs by 24.77%.
 
 ### Procurement
-- Strategic items call for stronger supplier relationship management.
-- Bottleneck items may require additional buffers and risk-mitigation plans.
+- Strategic items (80 SKUs) call for stronger supplier relationship management.
+- Bottleneck items (451 SKUs) require additional buffers and risk-mitigation plans.
 - Kraljic classification links supplier risk and inventory value to differentiated policies.
 
 ### Cost and Operational Control
@@ -547,9 +582,10 @@ The notebooks generate or display the following analytical outputs when the rele
 | `EOQ_Analysis.csv` | SKU-level EOQ and inventory-cost parameters |
 | `Inventory_Status_Analysis.csv` | Inventory monitoring / top stock-gap output from the existing alert section |
 | `Warehouse_Inventory_Alerts.csv` | SKU/warehouse-level status, stock gap, excess units, and replenishment alert |
-| `Warehouse_Performance_Summary.csv` | Warehouse-level inventory-health and replenishment KPIs |
+| `Warehouse_Performance_Summary.csv` | Warehouse-level inventory-health and replenishment KPIs with status percentages |
 | `Kraljic_Matrix_Analysis.csv` | SKU-level Kraljic category and procurement-risk fields |
 | `Inventory_Policies.csv` | SKU-level policy recommendations |
+| `Supply_Chain_KPI_Summary.csv` | Executive KPI scorecard comparing baseline vs. optimized targets across accuracy, CSL, ITR, DIO, cost, and stock alerts |
 | `best_rf_demand_model.pkl` | Trained Random Forest model artifact |
 
 The notebook also displays tables and plots for ABC/Pareto analysis, Safety Stock, ROP, EOQ, EOQ cost trade-offs, inventory depletion, inventory status, warehouse health, warehouse risk, replenishment burden, Kraljic classification, and policy distribution.
@@ -653,9 +689,9 @@ pip install pandas numpy scikit-learn xgboost matplotlib seaborn jupyter
 
 The project integrates:
 
-- Demand forecasting using Random Forest
-- Feature engineering and demand-pattern analysis
-- Comparison of Linear Regression, Ridge Regression, Random Forest, and XGBoost
+- Demand forecasting using Random Forest (`R² = 0.9640`, `WAPE = 5.40%` on unseen test data)
+- Feature engineering and demand-pattern analysis across 28 engineered predictors
+- Comparison of Linear Regression, Ridge Regression, Random Forest, and Tuned XGBoost
 - ABC inventory classification
 - Pareto analysis
 - Safety Stock planning
@@ -669,6 +705,7 @@ The project integrates:
 - Procurement risk assessment
 - Kraljic Matrix analysis
 - Inventory policy recommendation engine
+- Executive KPI benchmarking (Forecast Accuracy, CSL, ITR, DIO, relevant inventory cost savings, and stockout/overstock rates)
 - End-to-end supply chain decision support
 
 ## Author
