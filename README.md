@@ -582,6 +582,7 @@ AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supp
 │   ├── Warehouse_Performance_Summary.csv
 │   ├── Kraljic_Matrix_Analysis.csv
 │   ├── Inventory_Policies.csv
+│   ├── Supply_Chain_KPI_Summary.csv
 │   └── best_rf_demand_model.pkl
 │
 ├── images/
