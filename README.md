@@ -9,6 +9,12 @@ An end-to-end supply chain analytics and decision-support project that connects 
 
 ---
 
+## Interactive Dashboard Preview
+
+![Supply Chain Intelligence Dashboard](images/dashboard_overview.jpg)
+
+---
+
 ## Table of Contents
 
 - [Project Overview](#project-overview)
