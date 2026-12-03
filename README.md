@@ -663,20 +663,35 @@ AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supp
 
 ## How to Run
 
-1. Clone or download the repository.
-2. Create and activate a Python environment.
-3. Install the required libraries.
-4. Keep the input CSV files in the paths expected by the notebooks, or update the notebook paths to match your folder structure.
-5. Run `Demand_Forcasting.ipynb` first to prepare the final demand output and forecasting artifact.
-6. Run `Inventory_Optimization.ipynb` after the required demand, inventory-master, warehouse-stock, and supplier datasets are available.
-7. Execute the notebook cells in order. The later inventory sections depend on variables and outputs created by earlier sections.
-8. Export or save plots if you want to commit them under `images/`.
+1. **Clone or download the repository:**
+   ```bash
+   git clone [https://github.com/SagarPanchal-com/AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supply-Chains.git](https://github.com/SagarPanchal-com/AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supply-Chains.git)
+   cd AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supply-Chains
+   ```
 
-Example installation command:
+2. **Create and activate a Python virtual environment:**
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate        # On Windows: venv\Scripts\activate
+   ```
 
-```bash
-pip install pandas numpy scikit-learn xgboost matplotlib seaborn jupyter
-```
+3. **Install the required libraries:**
+   ```bash
+   pip install pandas numpy scikit-learn xgboost matplotlib seaborn jupyter streamlit plotly
+   ```
+
+4. **Verify input datasets:** Keep the four raw CSV files (`Daily_Demand_History.csv`, `Inventory_Master_FINAL.csv`, `Warehouse_Stock_FINAL.csv`, and `Supplier_Data_FINAL.csv`) inside the `data/` directory.
+
+5. **Run `notebooks/Demand_Forcasting.ipynb` first:** Execute all cells in order from top to bottom to engineer features, benchmark candidate models, and export `outputs/Final_Demand.csv` along with `outputs/best_rf_demand_model.pkl`.
+
+6. **Run `notebooks/Inventory_Optimization.ipynb` second:** Execute all cells in order after Step 5 completes (later inventory sections depend on variables and outputs created earlier) to generate ABC, Safety Stock, ROP, EOQ, Warehouse Alerts, Kraljic Matrix, and KPI summary CSVs under `outputs/` and diagnostic plots under `images/`.
+
+7. **Verify Streamlit theme configuration:** Ensure `.streamlit/config.toml` is saved in the repository root so the dashboard renders in light mode regardless of OS dark-mode settings.
+
+8. **Launch the interactive Streamlit dashboard:**
+   ```bash
+   streamlit run app.py
+   ```
 
 ## Assumptions and Interpretation Notes
 
