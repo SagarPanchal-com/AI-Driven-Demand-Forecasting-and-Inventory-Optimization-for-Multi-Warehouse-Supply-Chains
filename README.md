@@ -597,6 +597,9 @@ The structure below reflects the intended project organization. Include generate
 ```text
 AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supply-Chains/
 │
+├── .streamlit/
+│   └── config.toml
+│
 ├── data/
 │   ├── Daily_Demand_History.csv
 │   ├── Inventory_Master_FINAL.csv
@@ -640,6 +643,8 @@ AI-Driven-Demand-Forecasting-and-Inventory-Optimization-for-Multi-Warehouse-Supp
 │   ├── kraljic_matrix.png
 │   └── inventory_policy_distribution.png
 │
+├── app.py
+├── requirements.txt
 └── README.md
 ```
 
